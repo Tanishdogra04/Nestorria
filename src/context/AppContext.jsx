@@ -1,0 +1,24 @@
+import React, { createContext, useEffect, useState, useContext } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { dummyProperties } from '../assets/data'
+
+const AppContext = createContext()
+
+export const AppContextProvider = ({ children }) => {
+  const navigate = useNavigate()
+  const [properties, setProperties] = useState([])
+
+  useEffect(() => {
+    setProperties(dummyProperties)
+  }, [])
+
+  const value = { navigate, properties }
+
+  return (
+    <AppContext.Provider value={value}>
+      {children}
+    </AppContext.Provider>
+  )
+}
+
+export const useAppContext = () => useContext(AppContext)
