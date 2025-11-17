@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 import { assets } from '../assets/data'
 import Navbar from './Navbar'
 import { useUser, useClerk, UserButton } from '@clerk/clerk-react'
+import { useAppContext } from '../context/AppContext'
 
 const Header = () => {
   const [active, setActive] = useState(false)
   const [menuOpened, setMenuOpened] = useState(false)
   const [showSearch, setShowSearch] = useState(false)
   const location = useLocation()
+  const { navigate, user } = useAppContext();
 
   const { isSignedIn } = useUser()
   const { openSignIn } = useClerk()
@@ -89,6 +91,34 @@ const Header = () => {
 
           {/* 🔍 Search + User Controls */}
           <div className="flex items-center gap-x-4 sm:gap-x-6 flex-1 justify-end">
+            {/* ===== Add "Register Agency" to the LEFT of the search (only on large screens) ===== */}
+            {isSignedIn && (
+              <NavLink
+                to="/agency-register"
+                onClick={() => {
+                  setMenuOpened(false);
+                  window.scrollTo(0, 0);
+                }}
+                className={({ isActive }) =>
+                  `
+                  hidden lg:inline-flex relative px-3 py-2 uppercase text-sm font-semibold transition-all duration-200
+                  ${
+                    active
+                      ? 'text-gray-800 hover:text-yellow-400'
+                      : 'lg:text-white lg:hover:text-yellow-400 text-gray-800 hover:text-yellow-400'
+                  }
+                  ${
+                    isActive
+                      ? 'after:content-[""] after:absolute after:left-0 after:bottom-0 after:w-full after:h-[2px] after:bg-yellow-400'
+                      : ''
+                  }
+                  `
+                }
+              >
+                Register Agency
+              </NavLink>
+            ) }
+
             {/* 🔍 Searchbar */}
             <div className="relative hidden xl:flex items-center">
               <div
