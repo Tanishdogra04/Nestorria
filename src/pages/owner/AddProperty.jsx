@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useAppContext } from "../../context/AppContext";
+import { apiFetch } from "../../utils/api";
 
 /**
  * AddProperty - form to create a property
@@ -18,6 +20,7 @@ const initial = {
 };
 
 export default function AddProperty() {
+  const { refreshProperties } = useAppContext();
   const [form, setForm] = useState(initial);
   const [images, setImages] = useState([]); // store previews
   const [submitting, setSubmitting] = useState(false);
@@ -53,22 +56,45 @@ export default function AddProperty() {
     // Prepare FormData
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, v));
+    fd.append("city", form.location || "");
     images.forEach((img, i) => fd.append("images", img.file));
 
-    // simulate API call
-    setTimeout(() => {
+    try {
+      const agencies = await apiFetch("/agencies");
+      const firstAgencyId = agencies?.[0]?._id;
+
+      if (!firstAgencyId) {
+        setSubmitting(false);
+        alert("No agency found. Please register an agency first.");
+        return;
+      }
+
+      fd.append("agencyId", firstAgencyId);
+
+      await apiFetch("/properties", {
+        method: "POST",
+        body: fd,
+      });
+
+      await refreshProperties();
       setSubmitting(false);
-      alert("Property added (simulated).");
+      alert("Property added successfully.");
       setForm(initial);
       setImages([]);
-    }, 800);
+    } catch (error) {
+      setSubmitting(false);
+      alert(error.message || "Failed to add property.");
+    }
   };
 
   return (
     <div>
       <h2 className="text-xl font-semibold mb-4">Add Property</h2>
 
-      <form onSubmit={handleSubmit} className="space-y-4 bg-white border p-4 rounded-lg">
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 bg-white border p-4 rounded-lg"
+      >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label className="text-sm font-medium">Title</label>
@@ -148,7 +174,9 @@ export default function AddProperty() {
         </div>
 
         <div>
-          <label className="text-sm font-medium">Amenities (comma separated)</label>
+          <label className="text-sm font-medium">
+            Amenities (comma separated)
+          </label>
           <input
             name="amenities"
             value={form.amenities}
@@ -160,11 +188,24 @@ export default function AddProperty() {
 
         <div>
           <label className="text-sm font-medium">Images (up to 6)</label>
-          <input type="file" accept="image/*" multiple onChange={handleImage} className="mt-2" />
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handleImage}
+            className="mt-2"
+          />
           <div className="mt-3 flex gap-3 flex-wrap">
             {images.map((img, i) => (
-              <div key={i} className="w-28 h-20 border rounded overflow-hidden relative">
-                <img src={img.preview} alt={img.name} className="w-full h-full object-cover" />
+              <div
+                key={i}
+                className="w-28 h-20 border rounded overflow-hidden relative"
+              >
+                <img
+                  src={img.preview}
+                  alt={img.name}
+                  className="w-full h-full object-cover"
+                />
                 <button
                   type="button"
                   onClick={() => removeImage(i)}

@@ -1,10 +1,40 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { blogs } from "../assets/data";
+import { blogs as fallbackBlogs } from "../assets/data";
+import { apiFetch } from "../utils/api";
 
 const BlogDetail = () => {
   const { id } = useParams();
-  const blog = blogs[id];
+  const [blogs, setBlogs] = useState(fallbackBlogs);
+
+  useEffect(() => {
+    const loadBlogs = async () => {
+      try {
+        const data = await apiFetch("/blogs");
+        if (Array.isArray(data) && data.length) {
+          setBlogs(data);
+        }
+      } catch {
+        setBlogs(fallbackBlogs);
+      }
+    };
+
+    loadBlogs();
+  }, []);
+
+  const blog = useMemo(() => {
+    if (!id) return null;
+
+    const byMongoId = blogs.find((item) => item._id === id);
+    if (byMongoId) return byMongoId;
+
+    const numericIndex = Number(id);
+    if (!Number.isNaN(numericIndex)) {
+      return blogs[numericIndex] || null;
+    }
+
+    return null;
+  }, [blogs, id]);
 
   if (!blog) {
     return (
@@ -24,7 +54,7 @@ const BlogDetail = () => {
 
   // Select 3 random related blogs (excluding the current one)
   const relatedBlogs = blogs
-    .filter((b, index) => index !== parseInt(id))
+    .filter((b) => (blog?._id ? b._id !== blog._id : b.title !== blog?.title))
     .slice(0, 3);
 
   return (
@@ -92,8 +122,8 @@ const BlogDetail = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {relatedBlogs.map((related, index) => (
               <Link
-                key={index}
-                to={`/blog/${blogs.indexOf(related)}`}
+                key={related._id || index}
+                to={`/blog/${related._id || blogs.indexOf(related)}`}
                 className="bg-[#fffbea] hover:bg-[#fff7da] rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden"
               >
                 <img

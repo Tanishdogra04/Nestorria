@@ -75,6 +75,13 @@ const App = () => {
           {/* /owner/list-property */}
           <Route path="list-property" element={<ListProperty />} />
         </Route>
+
+        {/* ---------- Admin routes (hidden from navbar) ---------- */}
+        <Route path="/admin" element={<Slidebar />}>
+          <Route index element={<Dashboard />} />
+          <Route path="add-property" element={<AddProperty />} />
+          <Route path="list-property" element={<ListProperty />} />
+        </Route>
       </Routes>
 
       <Footer />

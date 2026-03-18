@@ -1,4 +1,5 @@
 import React, { useState, useRef } from "react";
+import { apiFetch } from "../utils/api";
 
 /**
  * AgencyReg.jsx
@@ -7,7 +8,7 @@ import React, { useState, useRef } from "react";
  * Usage:
  *  <AgencyReg />
  *
- * Replace submit logic (simulateSubmit) with real API call.
+ * Connected to backend agency registration API.
  */
 
 const initialForm = {
@@ -50,8 +51,7 @@ export default function AgencyReg() {
     password: (val) =>
       val.length >= 8 ? null : "Password must be at least 8 characters.",
     website: (val) =>
-      !val ||
-      /^(https?:\/\/)?([\w\d-]+\.)+([a-z]{2,})(\/.*)?$/i.test(val)
+      !val || /^(https?:\/\/)?([\w\d-]+\.)+([a-z]{2,})(\/.*)?$/i.test(val)
         ? null
         : "Enter a valid website URL.",
   };
@@ -59,13 +59,21 @@ export default function AgencyReg() {
   const validateAll = () => {
     const e = {};
     // required fields
-    ["agencyName", "ownerName", "email", "phone", "password", "address", "city", "state", "pincode"].forEach(
-      (k) => {
-        const v = form[k];
-        const r = validators.required(v);
-        if (r) e[k] = r;
-      }
-    );
+    [
+      "agencyName",
+      "ownerName",
+      "email",
+      "phone",
+      "password",
+      "address",
+      "city",
+      "state",
+      "pincode",
+    ].forEach((k) => {
+      const v = form[k];
+      const r = validators.required(v);
+      if (r) e[k] = r;
+    });
 
     // field-specific
     if (!e.email) {
@@ -92,7 +100,8 @@ export default function AgencyReg() {
 
     // file validations
     if (!logoFile) e.logo = "Please upload agency logo (PNG/JPG up to 2MB).";
-    if (docFiles.length === 0) e.documents = "Please upload at least one document (GST/PAN).";
+    if (docFiles.length === 0)
+      e.documents = "Please upload at least one document (GST/PAN).";
 
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -129,7 +138,9 @@ export default function AgencyReg() {
     const files = Array.from(ev.target.files || []);
     if (!files.length) return;
 
-    const invalid = files.find((f) => !/^(application\/pdf|image\/(png|jpe?g))$/.test(f.type));
+    const invalid = files.find(
+      (f) => !/^(application\/pdf|image\/(png|jpe?g))$/.test(f.type),
+    );
     if (invalid) {
       setErrors((s) => ({ ...s, documents: "Docs must be PDF/PNG/JPG." }));
       return;
@@ -144,19 +155,6 @@ export default function AgencyReg() {
     setDocFiles(mapped);
     setErrors((s) => ({ ...s, documents: undefined }));
   };
-
-  // Simulate server submission - replace with actual API call
-  const simulateSubmit = (payload) =>
-    new Promise((resolve, reject) => {
-      setTimeout(() => {
-        // fake failure if agency name contains "fail"
-        if ((payload.agencyName || "").toLowerCase().includes("fail")) {
-          reject(new Error("Server rejected registration (demo)."));
-        } else {
-          resolve({ ok: true, id: "AG-" + Date.now() });
-        }
-      }, 1000);
-    });
 
   const handleSubmit = async (ev) => {
     ev.preventDefault();
@@ -177,21 +175,18 @@ export default function AgencyReg() {
       if (logoFile) fd.append("logo", logoFile);
       docFiles.forEach((d, i) => fd.append(`document_${i}`, d.file));
 
-      // Simulated submit - replace with: await fetch("/api/agency", { method: "POST", body: fd })
-      const resp = await simulateSubmit(form);
+      fd.append("clerkId", "demo_user_001");
+
+      const resp = await apiFetch("/agencies", {
+        method: "POST",
+        body: fd,
+      });
 
       // success
-      setStatusMessage({ type: "success", text: `Registration successful — ID: ${resp.id}` });
-
-      // save to localStorage as demo persistence
-      const saved = JSON.parse(localStorage.getItem("agencies") || "[]");
-      saved.push({
-        id: resp.id,
-        ...form,
-        createdAt: new Date().toISOString(),
-        documents: docFiles.map((d) => d.name),
+      setStatusMessage({
+        type: "success",
+        text: `Registration successful — ID: ${resp.id}`,
       });
-      localStorage.setItem("agencies", JSON.stringify(saved));
 
       // reset form (but keep logo preview maybe)
       setForm(initialForm);
@@ -200,9 +195,11 @@ export default function AgencyReg() {
       setDocFiles([]);
       if (fileInputRef.current) fileInputRef.current.value = "";
       if (docsInputRef.current) docsInputRef.current.value = "";
-
     } catch (err) {
-      setStatusMessage({ type: "error", text: err.message || "Failed to register." });
+      setStatusMessage({
+        type: "error",
+        text: err.message || "Failed to register.",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -211,16 +208,21 @@ export default function AgencyReg() {
   return (
     <div className="max-w-4xl mx-auto px-4 py-10">
       <div className="bg-white shadow-md rounded-xl p-6 sm:p-8">
-        <h1 className="text-2xl sm:text-3xl font-semibold mb-2">Agency Registration</h1>
+        <h1 className="text-2xl sm:text-3xl font-semibold mb-2">
+          Agency Registration
+        </h1>
         <p className="text-sm text-gray-600 mb-6">
-          Create your agency account. We will review documents and contact you for verification.
+          Create your agency account. We will review documents and contact you
+          for verification.
         </p>
 
         {statusMessage && (
           <div
             role="status"
             className={`mb-4 p-3 rounded-md text-sm ${
-              statusMessage.type === "success" ? "bg-green-50 text-green-800" : "bg-red-50 text-red-800"
+              statusMessage.type === "success"
+                ? "bg-green-50 text-green-800"
+                : "bg-red-50 text-red-800"
             }`}
           >
             {statusMessage.text}
@@ -231,7 +233,10 @@ export default function AgencyReg() {
           {/* Agency + Owner row */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1" htmlFor="agencyName">
+              <label
+                className="block text-sm font-medium mb-1"
+                htmlFor="agencyName"
+              >
                 Agency name <span className="text-red-500">*</span>
               </label>
               <input
@@ -240,17 +245,28 @@ export default function AgencyReg() {
                 value={form.agencyName}
                 onChange={handleChange}
                 className={`block w-full px-3 py-2 border rounded-md focus:outline-none focus:ring ${
-                  errors.agencyName ? "border-red-300 focus:ring-red-200" : "border-gray-200 focus:ring-blue-200"
+                  errors.agencyName
+                    ? "border-red-300 focus:ring-red-200"
+                    : "border-gray-200 focus:ring-blue-200"
                 }`}
                 placeholder="e.g., Mountain Stay Pvt Ltd."
                 aria-invalid={!!errors.agencyName}
-                aria-describedby={errors.agencyName ? "err-agencyName" : undefined}
+                aria-describedby={
+                  errors.agencyName ? "err-agencyName" : undefined
+                }
               />
-              {errors.agencyName && <p id="err-agencyName" className="text-xs text-red-600 mt-1">{errors.agencyName}</p>}
+              {errors.agencyName && (
+                <p id="err-agencyName" className="text-xs text-red-600 mt-1">
+                  {errors.agencyName}
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-1" htmlFor="ownerName">
+              <label
+                className="block text-sm font-medium mb-1"
+                htmlFor="ownerName"
+              >
                 Owner name <span className="text-red-500">*</span>
               </label>
               <input
@@ -259,13 +275,21 @@ export default function AgencyReg() {
                 value={form.ownerName}
                 onChange={handleChange}
                 className={`block w-full px-3 py-2 border rounded-md focus:outline-none focus:ring ${
-                  errors.ownerName ? "border-red-300 focus:ring-red-200" : "border-gray-200 focus:ring-blue-200"
+                  errors.ownerName
+                    ? "border-red-300 focus:ring-red-200"
+                    : "border-gray-200 focus:ring-blue-200"
                 }`}
                 placeholder="Full name"
                 aria-invalid={!!errors.ownerName}
-                aria-describedby={errors.ownerName ? "err-ownerName" : undefined}
+                aria-describedby={
+                  errors.ownerName ? "err-ownerName" : undefined
+                }
               />
-              {errors.ownerName && <p id="err-ownerName" className="text-xs text-red-600 mt-1">{errors.ownerName}</p>}
+              {errors.ownerName && (
+                <p id="err-ownerName" className="text-xs text-red-600 mt-1">
+                  {errors.ownerName}
+                </p>
+              )}
             </div>
           </div>
 
@@ -282,13 +306,19 @@ export default function AgencyReg() {
                 value={form.email}
                 onChange={handleChange}
                 className={`block w-full px-3 py-2 border rounded-md focus:outline-none focus:ring ${
-                  errors.email ? "border-red-300 focus:ring-red-200" : "border-gray-200 focus:ring-blue-200"
+                  errors.email
+                    ? "border-red-300 focus:ring-red-200"
+                    : "border-gray-200 focus:ring-blue-200"
                 }`}
                 placeholder="agency@example.com"
                 aria-invalid={!!errors.email}
                 aria-describedby={errors.email ? "err-email" : undefined}
               />
-              {errors.email && <p id="err-email" className="text-xs text-red-600 mt-1">{errors.email}</p>}
+              {errors.email && (
+                <p id="err-email" className="text-xs text-red-600 mt-1">
+                  {errors.email}
+                </p>
+              )}
             </div>
 
             <div>
@@ -302,17 +332,26 @@ export default function AgencyReg() {
                 value={form.phone}
                 onChange={handleChange}
                 className={`block w-full px-3 py-2 border rounded-md focus:outline-none focus:ring ${
-                  errors.phone ? "border-red-300 focus:ring-red-200" : "border-gray-200 focus:ring-blue-200"
+                  errors.phone
+                    ? "border-red-300 focus:ring-red-200"
+                    : "border-gray-200 focus:ring-blue-200"
                 }`}
                 placeholder="10-digit number"
                 aria-invalid={!!errors.phone}
                 aria-describedby={errors.phone ? "err-phone" : undefined}
               />
-              {errors.phone && <p id="err-phone" className="text-xs text-red-600 mt-1">{errors.phone}</p>}
+              {errors.phone && (
+                <p id="err-phone" className="text-xs text-red-600 mt-1">
+                  {errors.phone}
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-1" htmlFor="password">
+              <label
+                className="block text-sm font-medium mb-1"
+                htmlFor="password"
+              >
                 Password <span className="text-red-500">*</span>
               </label>
               <input
@@ -322,13 +361,19 @@ export default function AgencyReg() {
                 value={form.password}
                 onChange={handleChange}
                 className={`block w-full px-3 py-2 border rounded-md focus:outline-none focus:ring ${
-                  errors.password ? "border-red-300 focus:ring-red-200" : "border-gray-200 focus:ring-blue-200"
+                  errors.password
+                    ? "border-red-300 focus:ring-red-200"
+                    : "border-gray-200 focus:ring-blue-200"
                 }`}
                 placeholder="At least 8 characters"
                 aria-invalid={!!errors.password}
                 aria-describedby={errors.password ? "err-password" : undefined}
               />
-              {errors.password && <p id="err-password" className="text-xs text-red-600 mt-1">{errors.password}</p>}
+              {errors.password && (
+                <p id="err-password" className="text-xs text-red-600 mt-1">
+                  {errors.password}
+                </p>
+              )}
             </div>
           </div>
 
@@ -343,13 +388,19 @@ export default function AgencyReg() {
               value={form.website}
               onChange={handleChange}
               className={`block w-full px-3 py-2 border rounded-md focus:outline-none focus:ring ${
-                errors.website ? "border-red-300 focus:ring-red-200" : "border-gray-200 focus:ring-blue-200"
+                errors.website
+                  ? "border-red-300 focus:ring-red-200"
+                  : "border-gray-200 focus:ring-blue-200"
               }`}
               placeholder="https://"
               aria-invalid={!!errors.website}
               aria-describedby={errors.website ? "err-website" : undefined}
             />
-            {errors.website && <p id="err-website" className="text-xs text-red-600 mt-1">{errors.website}</p>}
+            {errors.website && (
+              <p id="err-website" className="text-xs text-red-600 mt-1">
+                {errors.website}
+              </p>
+            )}
           </div>
 
           {/* Address */}
@@ -364,13 +415,19 @@ export default function AgencyReg() {
               onChange={handleChange}
               rows="3"
               className={`block w-full px-3 py-2 border rounded-md focus:outline-none focus:ring ${
-                errors.address ? "border-red-300 focus:ring-red-200" : "border-gray-200 focus:ring-blue-200"
+                errors.address
+                  ? "border-red-300 focus:ring-red-200"
+                  : "border-gray-200 focus:ring-blue-200"
               }`}
               placeholder="Street, area, landmark"
               aria-invalid={!!errors.address}
               aria-describedby={errors.address ? "err-address" : undefined}
             />
-            {errors.address && <p id="err-address" className="text-xs text-red-600 mt-1">{errors.address}</p>}
+            {errors.address && (
+              <p id="err-address" className="text-xs text-red-600 mt-1">
+                {errors.address}
+              </p>
+            )}
           </div>
 
           {/* City / State / Pincode */}
@@ -385,12 +442,18 @@ export default function AgencyReg() {
                 value={form.city}
                 onChange={handleChange}
                 className={`block w-full px-3 py-2 border rounded-md focus:outline-none focus:ring ${
-                  errors.city ? "border-red-300 focus:ring-red-200" : "border-gray-200 focus:ring-blue-200"
+                  errors.city
+                    ? "border-red-300 focus:ring-red-200"
+                    : "border-gray-200 focus:ring-blue-200"
                 }`}
                 aria-invalid={!!errors.city}
                 aria-describedby={errors.city ? "err-city" : undefined}
               />
-              {errors.city && <p id="err-city" className="text-xs text-red-600 mt-1">{errors.city}</p>}
+              {errors.city && (
+                <p id="err-city" className="text-xs text-red-600 mt-1">
+                  {errors.city}
+                </p>
+              )}
             </div>
 
             <div>
@@ -403,16 +466,25 @@ export default function AgencyReg() {
                 value={form.state}
                 onChange={handleChange}
                 className={`block w-full px-3 py-2 border rounded-md focus:outline-none focus:ring ${
-                  errors.state ? "border-red-300 focus:ring-red-200" : "border-gray-200 focus:ring-blue-200"
+                  errors.state
+                    ? "border-red-300 focus:ring-red-200"
+                    : "border-gray-200 focus:ring-blue-200"
                 }`}
                 aria-invalid={!!errors.state}
                 aria-describedby={errors.state ? "err-state" : undefined}
               />
-              {errors.state && <p id="err-state" className="text-xs text-red-600 mt-1">{errors.state}</p>}
+              {errors.state && (
+                <p id="err-state" className="text-xs text-red-600 mt-1">
+                  {errors.state}
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-1" htmlFor="pincode">
+              <label
+                className="block text-sm font-medium mb-1"
+                htmlFor="pincode"
+              >
                 Pincode <span className="text-red-500">*</span>
               </label>
               <input
@@ -421,19 +493,28 @@ export default function AgencyReg() {
                 value={form.pincode}
                 onChange={handleChange}
                 className={`block w-full px-3 py-2 border rounded-md focus:outline-none focus:ring ${
-                  errors.pincode ? "border-red-300 focus:ring-red-200" : "border-gray-200 focus:ring-blue-200"
+                  errors.pincode
+                    ? "border-red-300 focus:ring-red-200"
+                    : "border-gray-200 focus:ring-blue-200"
                 }`}
                 placeholder="6 digits"
                 aria-invalid={!!errors.pincode}
                 aria-describedby={errors.pincode ? "err-pincode" : undefined}
               />
-              {errors.pincode && <p id="err-pincode" className="text-xs text-red-600 mt-1">{errors.pincode}</p>}
+              {errors.pincode && (
+                <p id="err-pincode" className="text-xs text-red-600 mt-1">
+                  {errors.pincode}
+                </p>
+              )}
             </div>
           </div>
 
           {/* Description */}
           <div className="mt-4">
-            <label className="block text-sm font-medium mb-1" htmlFor="description">
+            <label
+              className="block text-sm font-medium mb-1"
+              htmlFor="description"
+            >
               Short description
             </label>
             <textarea
@@ -450,11 +531,17 @@ export default function AgencyReg() {
           {/* Files: Logo + Documents */}
           <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium mb-1">Agency Logo <span className="text-red-500">*</span></label>
+              <label className="block text-sm font-medium mb-1">
+                Agency Logo <span className="text-red-500">*</span>
+              </label>
               <div className="flex items-center gap-3">
                 <div className="w-24 h-24 bg-gray-50 rounded-md flex items-center justify-center border">
                   {logoPreview ? (
-                    <img src={logoPreview} alt="logo preview" className="w-full h-full object-contain p-1 rounded-md" />
+                    <img
+                      src={logoPreview}
+                      alt="logo preview"
+                      className="w-full h-full object-contain p-1 rounded-md"
+                    />
                   ) : (
                     <span className="text-xs text-gray-400">No logo</span>
                   )}
@@ -467,30 +554,48 @@ export default function AgencyReg() {
                     onChange={handleLogo}
                     aria-describedby={errors.logo ? "err-logo" : undefined}
                   />
-                  {errors.logo && <p id="err-logo" className="text-xs text-red-600 mt-1">{errors.logo}</p>}
-                  <p className="text-xs text-gray-500 mt-1">PNG / JPG. Max 2MB.</p>
+                  {errors.logo && (
+                    <p id="err-logo" className="text-xs text-red-600 mt-1">
+                      {errors.logo}
+                    </p>
+                  )}
+                  <p className="text-xs text-gray-500 mt-1">
+                    PNG / JPG. Max 2MB.
+                  </p>
                 </div>
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium mb-1">Documents (GST / PAN) <span className="text-red-500">*</span></label>
+              <label className="block text-sm font-medium mb-1">
+                Documents (GST / PAN) <span className="text-red-500">*</span>
+              </label>
               <input
                 ref={docsInputRef}
                 type="file"
                 multiple
                 accept="application/pdf,image/png,image/jpeg"
                 onChange={handleDocs}
-                aria-describedby={errors.documents ? "err-documents" : undefined}
+                aria-describedby={
+                  errors.documents ? "err-documents" : undefined
+                }
               />
-              {errors.documents && <p id="err-documents" className="text-xs text-red-600 mt-1">{errors.documents}</p>}
-              <p className="text-xs text-gray-500 mt-1">PDF / PNG / JPG. Each file up to 5MB.</p>
+              {errors.documents && (
+                <p id="err-documents" className="text-xs text-red-600 mt-1">
+                  {errors.documents}
+                </p>
+              )}
+              <p className="text-xs text-gray-500 mt-1">
+                PDF / PNG / JPG. Each file up to 5MB.
+              </p>
 
               {docFiles.length > 0 && (
                 <ul className="mt-2 text-sm space-y-1">
                   {docFiles.map((d, i) => (
                     <li key={i} className="flex items-center gap-2">
-                      <span className="text-xs font-mono truncate">{d.name}</span>
+                      <span className="text-xs font-mono truncate">
+                        {d.name}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -500,13 +605,25 @@ export default function AgencyReg() {
 
           {/* Terms */}
           <div className="mt-4 flex items-start gap-2">
-            <input id="agree" name="isAgree" type="checkbox" checked={form.isAgree} onChange={handleChange} />
+            <input
+              id="agree"
+              name="isAgree"
+              type="checkbox"
+              checked={form.isAgree}
+              onChange={handleChange}
+            />
             <label htmlFor="agree" className="text-sm">
-              I confirm that the information provided is accurate and I agree to the{" "}
-              <a href="/terms" className="text-blue-600 underline">terms & conditions</a>.
+              I confirm that the information provided is accurate and I agree to
+              the{" "}
+              <a href="/terms" className="text-blue-600 underline">
+                terms & conditions
+              </a>
+              .
             </label>
           </div>
-          {errors.isAgree && <p className="text-xs text-red-600 mt-1">{errors.isAgree}</p>}
+          {errors.isAgree && (
+            <p className="text-xs text-red-600 mt-1">{errors.isAgree}</p>
+          )}
 
           {/* Actions */}
           <div className="mt-6 flex flex-col sm:flex-row gap-3">
@@ -514,7 +631,9 @@ export default function AgencyReg() {
               type="submit"
               disabled={submitting}
               className={`w-full sm:w-auto px-5 py-2 rounded-md text-white font-medium ${
-                submitting ? "bg-gray-400 cursor-not-allowed" : "bg-blue-600 hover:bg-blue-700"
+                submitting
+                  ? "bg-gray-400 cursor-not-allowed"
+                  : "bg-blue-600 hover:bg-blue-700"
               }`}
             >
               {submitting ? "Registering…" : "Create Agency Account"}

@@ -1,8 +1,26 @@
-import React from "react";
-import { blogs } from "../assets/data";
+import React, { useEffect, useState } from "react";
+import { blogs as fallbackBlogs } from "../assets/data";
 import { Link } from "react-router-dom";
+import { apiFetch } from "../utils/api";
 
 const Blog = () => {
+  const [blogs, setBlogs] = useState(fallbackBlogs);
+
+  useEffect(() => {
+    const loadBlogs = async () => {
+      try {
+        const data = await apiFetch("/blogs");
+        if (Array.isArray(data) && data.length) {
+          setBlogs(data);
+        }
+      } catch {
+        setBlogs(fallbackBlogs);
+      }
+    };
+
+    loadBlogs();
+  }, []);
+
   return (
     <section className="bg-gradient-to-r from-[#fffbee] to-white min-h-screen py-24">
       <div className="max-w-7xl mx-auto px-6">
@@ -20,8 +38,8 @@ const Blog = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
           {blogs.map((blog, index) => (
             <Link
-              to={`/blog/${index}`}
-              key={index}
+              to={`/blog/${blog._id || index}`}
+              key={blog._id || index}
               className="bg-[#fffbea] hover:bg-[#fff7da] rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 overflow-hidden group block"
             >
               {/* Blog Image */}

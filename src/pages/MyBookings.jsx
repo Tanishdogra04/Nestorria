@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useAppContext } from "../context/AppContext";
-import { dummyBookingsData } from "../assets/data";
+import { apiFetch } from "../utils/api";
 
 /**
  * Responsive MyBookings component
@@ -24,15 +24,22 @@ const MyBookings = () => {
   const { currency, user } = useAppContext();
 
   useEffect(() => {
-    if (user) fetchBookings();
+    fetchBookings();
   }, [user]);
 
-  const fetchBookings = () => {
+  const fetchBookings = async () => {
     setLoadingBookings(true);
-    setTimeout(() => {
-      setBookings(dummyBookingsData || []);
+    try {
+      const clerkId = user?.id || "demo_user_001";
+      const data = await apiFetch(
+        `/bookings?userId=${encodeURIComponent(clerkId)}`,
+      );
+      setBookings(data || []);
+    } catch {
+      setBookings([]);
+    } finally {
       setLoadingBookings(false);
-    }, 300);
+    }
   };
 
   const moneyFormatter = (value) => {
@@ -48,7 +55,10 @@ const MyBookings = () => {
   };
 
   const setBookingAction = (id, patch) =>
-    setActionState((s) => ({ ...(s || {}), [id]: { ...(s[id] || {}), ...patch } }));
+    setActionState((s) => ({
+      ...(s || {}),
+      [id]: { ...(s[id] || {}), ...patch },
+    }));
 
   const findBookingDate = (booking) => {
     // return { checkIn, checkOut } strings or null
@@ -87,12 +97,20 @@ const MyBookings = () => {
 
     setBookingAction(bookingId, { cancelling: true });
 
-    setTimeout(() => {
-      setBookings((prev) =>
-        prev.map((b) => (b._id === bookingId ? { ...b, status: "cancelled" } : b))
-      );
-      setBookingAction(bookingId, { cancelling: false });
-    }, 700);
+    apiFetch(`/bookings/${bookingId}/cancel`, {
+      method: "PATCH",
+    })
+      .then((updated) => {
+        setBookings((prev) =>
+          prev.map((b) => (b._id === bookingId ? { ...b, ...updated } : b)),
+        );
+      })
+      .catch(() => {
+        alert("Failed to cancel booking.");
+      })
+      .finally(() => {
+        setBookingAction(bookingId, { cancelling: false });
+      });
   };
 
   const handlePayNow = (bookingId) => {
@@ -101,11 +119,21 @@ const MyBookings = () => {
 
     setBookingAction(bookingId, { paying: true });
 
-    setTimeout(() => {
-      setBookings((prev) => prev.map((b) => (b._id === bookingId ? { ...b, isPaid: true } : b)));
-      setBookingAction(bookingId, { paying: false });
-      alert("Payment successful (simulated). Booking marked as paid.");
-    }, 900);
+    apiFetch(`/bookings/${bookingId}/pay`, {
+      method: "PATCH",
+    })
+      .then((updated) => {
+        setBookings((prev) =>
+          prev.map((b) => (b._id === bookingId ? { ...b, ...updated } : b)),
+        );
+        alert("Payment successful. Booking marked as paid.");
+      })
+      .catch(() => {
+        alert("Failed to process payment.");
+      })
+      .finally(() => {
+        setBookingAction(bookingId, { paying: false });
+      });
   };
 
   const handleCopyId = async (bookingId) => {
@@ -125,13 +153,18 @@ const MyBookings = () => {
       <div className="mx-auto max-w-4xl px-4">
         <h2 className="text-2xl sm:text-3xl font-semibold mb-2">My Bookings</h2>
         <p className="text-sm text-gray-600 mb-6">
-          Manage your bookings — pay outstanding amounts or cancel bookings. (Mobile-friendly)
+          Manage your bookings — pay outstanding amounts or cancel bookings.
+          (Mobile-friendly)
         </p>
 
         {loadingBookings ? (
-          <div className="py-12 text-center text-gray-500">Loading bookings…</div>
+          <div className="py-12 text-center text-gray-500">
+            Loading bookings…
+          </div>
         ) : bookings.length === 0 ? (
-          <div className="py-12 text-center text-gray-600">No bookings found.</div>
+          <div className="py-12 text-center text-gray-600">
+            No bookings found.
+          </div>
         ) : (
           <div className="space-y-5">
             {bookings.map((booking) => {
@@ -169,7 +202,10 @@ const MyBookings = () => {
                           </h3>
 
                           <p className="text-sm text-gray-500 mt-1">
-                            Guests: <span className="font-medium">{booking.guests}</span>
+                            Guests:{" "}
+                            <span className="font-medium">
+                              {booking.guests}
+                            </span>
                           </p>
                         </div>
 
@@ -177,7 +213,9 @@ const MyBookings = () => {
                         <div className="flex-shrink-0 flex items-center gap-2">
                           <span
                             className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                              booking.isPaid ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"
+                              booking.isPaid
+                                ? "bg-green-100 text-green-800"
+                                : "bg-yellow-100 text-yellow-800"
                             }`}
                             aria-live="polite"
                           >
@@ -186,10 +224,14 @@ const MyBookings = () => {
 
                           <span
                             className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-semibold ${
-                              booking.status === "cancelled" ? "bg-red-100 text-red-800" : "bg-blue-100 text-blue-800"
+                              booking.status === "cancelled"
+                                ? "bg-red-100 text-red-800"
+                                : "bg-blue-100 text-blue-800"
                             }`}
                           >
-                            {booking.status === "cancelled" ? "Cancelled" : "Confirmed"}
+                            {booking.status === "cancelled"
+                              ? "Cancelled"
+                              : "Confirmed"}
                           </span>
                         </div>
                       </div>
@@ -203,24 +245,34 @@ const MyBookings = () => {
 
                         <div className="flex items-center gap-2">
                           <span className="font-medium">Check-in:</span>
-                          <span className="text-gray-600">{formatDate(checkIn)}</span>
+                          <span className="text-gray-600">
+                            {formatDate(checkIn)}
+                          </span>
                         </div>
 
                         <div className="flex items-center gap-2">
                           <span className="font-medium">Check-out:</span>
-                          <span className="text-gray-600">{formatDate(checkOut)}</span>
+                          <span className="text-gray-600">
+                            {formatDate(checkOut)}
+                          </span>
                         </div>
                       </div>
 
                       {/* Summary (mobile-first single column, 3-col on sm+) */}
                       <div className="mt-4 border-t pt-3">
-                        <h4 className="font-semibold mb-2 text-gray-700">Booking Summary</h4>
+                        <h4 className="font-semibold mb-2 text-gray-700">
+                          Booking Summary
+                        </h4>
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm text-gray-700">
                           <div className="flex flex-col">
-                            <span className="text-sm text-gray-500">Booking ID</span>
+                            <span className="text-sm text-gray-500">
+                              Booking ID
+                            </span>
                             <div className="mt-1 flex items-center gap-2">
-                              <code className="font-mono text-xs break-all">{booking._id}</code>
+                              <code className="font-mono text-xs break-all">
+                                {booking._id}
+                              </code>
                               <button
                                 type="button"
                                 onClick={() => handleCopyId(booking._id)}
@@ -233,12 +285,16 @@ const MyBookings = () => {
                           </div>
 
                           <div className="flex flex-col">
-                            <span className="text-sm text-gray-500">Check-in</span>
+                            <span className="text-sm text-gray-500">
+                              Check-in
+                            </span>
                             <span className="mt-1">{formatDate(checkIn)}</span>
                           </div>
 
                           <div className="flex flex-col">
-                            <span className="text-sm text-gray-500">Check-out</span>
+                            <span className="text-sm text-gray-500">
+                              Check-out
+                            </span>
                             <span className="mt-1">{formatDate(checkOut)}</span>
                           </div>
                         </div>
@@ -256,7 +312,11 @@ const MyBookings = () => {
                           }`}
                           aria-disabled={isCancelled}
                         >
-                          {aState.cancelling ? "Cancelling..." : isCancelled ? "Cancelled" : "Cancel Booking"}
+                          {aState.cancelling
+                            ? "Cancelling..."
+                            : isCancelled
+                              ? "Cancelled"
+                              : "Cancel Booking"}
                         </button>
 
                         {!booking.isPaid && !isCancelled && (
@@ -264,11 +324,15 @@ const MyBookings = () => {
                             onClick={() => handlePayNow(booking._id)}
                             disabled={aState.paying}
                             className={`w-full sm:w-auto px-4 py-2 rounded-md text-sm font-medium ${
-                              aState.paying ? "bg-gray-200 text-gray-600 cursor-not-allowed" : "bg-blue-600 text-white hover:bg-blue-700"
+                              aState.paying
+                                ? "bg-gray-200 text-gray-600 cursor-not-allowed"
+                                : "bg-blue-600 text-white hover:bg-blue-700"
                             }`}
                             aria-label={`Pay for booking ${booking._id}`}
                           >
-                            {aState.paying ? "Processing..." : `Pay Now (${moneyFormatter(booking.totalPrice)})`}
+                            {aState.paying
+                              ? "Processing..."
+                              : `Pay Now (${moneyFormatter(booking.totalPrice)})`}
                           </button>
                         )}
 
